@@ -252,7 +252,7 @@ const buildHomeSheet = (wb: ExcelJS.Workbook, e: Employee) => {
   // 从第 5 行开始写主要字段（4 列布局：键/值/键/值）
   const fields: [string, string][] = [
     ['部门', e.department],
-    ['岗位', e.position],
+    ['角色', e.position],
     ['直属领导', e.reportTo],
     ['工作地点', e.workLocation],
     ['合同类型', e.contractType],

@@ -91,12 +91,12 @@
       </div>
 
       <a-row :gutter="16" align="center">
-        <a-col :span="5">
+        <a-col :span="3">
           <a-select
             v-model="filters.keyword"
             placeholder="搜索姓名"
             allow-clear
-            filterable
+            allow-search
             style="width: 100%"
           >
             <template #prefix><icon-search /></template>
@@ -109,7 +109,7 @@
             </a-option>
           </a-select>
         </a-col>
-        <a-col :span="4">
+        <a-col :span="3">
           <a-select
             v-model="filters.employeeCategory"
             placeholder="员工类别"
@@ -123,15 +123,20 @@
         </a-col>
         <a-col :span="3">
           <a-select
-            v-model="filters.department"
-            placeholder="部门"
+            v-model="filters.role"
+            placeholder="角色"
             allow-clear
+            allow-search
             style="width: 100%"
           >
-            <a-option v-for="d in departments" :key="d" :value="d">
-              {{ d }}
-            </a-option>
+            <a-option v-for="r in roleOptions" :key="r" :value="r">{{ r }}</a-option>
           </a-select>
+        </a-col>
+        <a-col :span="4">
+          <DepartmentTreeSelect
+            v-model="filters.department"
+            placeholder="部门"
+          />
         </a-col>
         <a-col :span="4">
           <a-range-picker
@@ -147,7 +152,7 @@
             style="width: 100%"
           />
         </a-col>
-        <a-col :span="4" class="filter-actions">
+        <a-col :span="3" class="filter-actions">
           <a-button type="primary" @click="handleSearch">
             <template #icon><icon-search /></template>
             查询
@@ -247,6 +252,18 @@
               编辑
             </a-button>
             <a-button
+              v-if="record.status !== 'resigned'"
+              type="text"
+              status="danger"
+              size="small"
+              @click="openResignConfirm(record)"
+            >
+              离职
+            </a-button>
+            <a-button v-else type="text" size="small" @click="openRestore(record)">
+              恢复
+            </a-button>
+            <a-button
               type="text"
               status="danger"
               size="small"
@@ -260,279 +277,33 @@
       </a-table>
     </a-card>
 
-    <!-- ========== 添加员工抽屉 ========== -->
-    <a-drawer
-      v-model:visible="addDrawerVisible"
-      :title="drawerTitle"
-      placement="right"
-      :width="940"
-      :ok-text="drawerOkText"
+    <!-- ========== 离职确认（页面正中居中） ========== -->
+    <a-modal
+      v-model:visible="resignConfirmVisible"
+      title="员工离职"
+      :ok-text="'确认离职'"
       :cancel-text="'取消'"
+      :ok-button-props="{ status: 'danger' }"
       :mask-closable="false"
-      @ok="handleAddSubmit"
-      @cancel="handleAddCancel"
+      @ok="handleResignOk"
     >
-      <div class="add-form">
-        <!-- 顶部：岗位信息 -->
-        <div class="form-section-title">岗位信息</div>
-        <a-row :gutter="16" class="form-row form-row-top">
-          <a-col :span="12">
-            <a-form-item label="部门" required>
-              <a-select v-model="addForm.department" placeholder="请选择部门" allow-clear>
-                <a-option v-for="d in departments" :key="d" :value="d">{{ d }}</a-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="岗位" required>
-              <a-input v-model="addForm.position" placeholder="请输入岗位" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="工作地点">
-              <a-select v-model="addForm.workLocation" placeholder="请选择工作地点" allow-clear>
-                <a-option v-for="w in workLocationOptions" :key="w" :value="w">{{ w }}</a-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item label="合同类型">
-              <a-select v-model="addForm.contractType" placeholder="请选择合同类型" allow-clear>
-                <a-option v-for="c in contractTypeOptions" :key="c" :value="c">{{ c }}</a-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
-
-        <div class="form-section-title">基本信息</div>
-
-        <!-- 基本信息：左边一栏 + 右边照片 -->
-        <div class="form-basic">
-          <div class="form-basic-fields">
-            <a-row :gutter="16">
-              <a-col :span="12">
-                <a-form-item label="姓名" required>
-                  <a-input v-model="addForm.name" placeholder="请输入姓名" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="性别" required>
-                  <a-radio-group v-model="addForm.gender">
-                    <a-radio value="男">男</a-radio>
-                    <a-radio value="女">女</a-radio>
-                  </a-radio-group>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="民族">
-                  <a-input v-model="addForm.ethnicity" placeholder="如：汉族" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="学历">
-                  <a-select v-model="addForm.degree" placeholder="请选择学历" allow-clear>
-                    <a-option v-for="d in degreeOptions" :key="d" :value="d">{{ d }}</a-option>
-                  </a-select>
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="出生日期">
-                  <a-date-picker v-model="addForm.birthDate" style="width: 100%" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="联系电话">
-                  <a-input v-model="addForm.phone" placeholder="请输入联系电话" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="24">
-                <a-form-item label="婚姻状况">
-                  <a-radio-group v-model="addForm.maritalStatus">
-                    <a-radio value="未婚">未婚</a-radio>
-                    <a-radio value="已婚">已婚</a-radio>
-                    <a-radio value="离异">离异</a-radio>
-                    <a-radio value="丧偶">丧偶</a-radio>
-                  </a-radio-group>
-                </a-form-item>
-              </a-col>
-              <a-col :span="24">
-                <a-form-item label="现在住址">
-                  <a-input v-model="addForm.address" placeholder="请输入现在住址" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="紧急情况联系人">
-                  <a-input v-model="addForm.emergencyContact" placeholder="姓名" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="紧急情况联系电话">
-                  <a-input v-model="addForm.emergencyPhone" placeholder="电话" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="24">
-                <a-form-item label="户藉地址">
-                  <a-input v-model="addForm.hukouAddress" placeholder="请输入户籍地址" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="身份证号">
-                  <a-input v-model="addForm.idCard" placeholder="请输入身份证号" />
-                </a-form-item>
-              </a-col>
-              <a-col :span="12">
-                <a-form-item label="电子邮箱">
-                  <a-input v-model="addForm.email" placeholder="请输入邮箱" />
-                </a-form-item>
-              </a-col>
-            </a-row>
-          </div>
-          <div class="form-basic-photo">
-            <div class="photo-frame">
-              <icon-user v-if="!addForm.photo" class="photo-placeholder" />
-              <img v-else :src="addForm.photo" alt="照片" />
-            </div>
-            <a-upload
-              :auto-upload="false"
-              :show-file-list="false"
-              accept="image/*"
-              @change="handlePhotoChange"
-            >
-              <a-button size="small" style="margin-top: 8px">
-                <template #icon><icon-upload /></template>
-                上传照片
-              </a-button>
-            </a-upload>
-          </div>
-        </div>
-
-        <div class="form-section-title">教育经历</div>
-        <div class="form-table">
-          <div class="form-table-head">
-            <span>起止日期</span>
-            <span>学历/学位</span>
-            <span>毕业学校</span>
-            <span>专业</span>
-            <span class="form-table-op"></span>
-          </div>
-          <div
-            v-for="(row, idx) in addForm.educationHistory"
-            :key="idx"
-            class="form-table-row"
-          >
-            <a-range-picker v-model="row.period" style="width: 100%" />
-            <a-input v-model="row.degree" placeholder="如：本科" />
-            <a-input v-model="row.school" placeholder="毕业学校" />
-            <a-input v-model="row.major" placeholder="所学专业" />
-            <a-button
-              type="text"
-              status="danger"
-              size="mini"
-              @click="removeTableRow('educationHistory', idx)"
-            >
-              <template #icon><icon-delete /></template>
-            </a-button>
-          </div>
-          <a-button
-            type="dashed"
-            long
-            size="small"
-            @click="addTableRow('educationHistory')"
-          >
-            <template #icon><icon-plus /></template>
-            添加教育经历
-          </a-button>
-        </div>
-
-        <div class="form-section-title">主要家庭成员</div>
-        <div class="form-table">
-          <div class="form-table-head">
-            <span>成员关系</span>
-            <span>姓名</span>
-            <span>工作单位</span>
-            <span>电话</span>
-            <span class="form-table-op"></span>
-          </div>
-          <div
-            v-for="(row, idx) in addForm.family"
-            :key="idx"
-            class="form-table-row"
-          >
-            <a-input v-model="row.relation" placeholder="如：父亲" />
-            <a-input v-model="row.name" placeholder="姓名" />
-            <a-input v-model="row.company" placeholder="工作单位" />
-            <a-input v-model="row.phone" placeholder="电话" />
-            <a-button
-              type="text"
-              status="danger"
-              size="mini"
-              @click="removeTableRow('family', idx)"
-            >
-              <template #icon><icon-delete /></template>
-            </a-button>
-          </div>
-          <a-button
-            type="dashed"
-            long
-            size="small"
-            @click="addTableRow('family')"
-          >
-            <template #icon><icon-plus /></template>
-            添加家庭成员
-          </a-button>
-        </div>
-
-        <div class="form-section-title">工作经历</div>
-        <div class="form-table">
-          <div class="form-table-head form-table-row-7">
-            <span>起止日期</span>
-            <span>工作单位</span>
-            <span>职务</span>
-            <span>证明人</span>
-            <span>证明人电话</span>
-            <span>离职原因</span>
-            <span class="form-table-op"></span>
-          </div>
-          <div
-            v-for="(row, idx) in addForm.workHistory"
-            :key="idx"
-            class="form-table-row form-table-row-7"
-          >
-            <a-range-picker v-model="row.period" style="width: 100%" />
-            <a-input v-model="row.company" placeholder="工作单位" />
-            <a-input v-model="row.title" placeholder="职务" />
-            <a-input v-model="row.reference" placeholder="证明人姓名" />
-            <a-input v-model="row.referencePhone" placeholder="电话" />
-            <a-input v-model="row.reason" placeholder="离职原因" />
-            <a-button
-              type="text"
-              status="danger"
-              size="mini"
-              @click="removeTableRow('workHistory', idx)"
-            >
-              <template #icon><icon-delete /></template>
-            </a-button>
-          </div>
-          <a-button
-            type="dashed"
-            long
-            size="small"
-            @click="addTableRow('workHistory')"
-          >
-            <template #icon><icon-plus /></template>
-            添加工作经历
-          </a-button>
-        </div>
-
-        <div class="form-section-title">劳动关系</div>
-        <a-form-item label="是否与原单位解除劳动合同">
-          <a-radio-group v-model="addForm.contractReleased">
-            <a-radio :value="true">是</a-radio>
-            <a-radio :value="false">否</a-radio>
-          </a-radio-group>
-        </a-form-item>
+      <div class="delete-confirm-body">
+        <icon-exclamation-circle class="delete-confirm-icon" />
+        <span class="delete-confirm-text">{{ resignConfirmContent }}</span>
       </div>
-    </a-drawer>
+    </a-modal>
+
+    <!-- ========== 恢复离职员工（与员工管理共用） ========== -->
+    <RestoreEmployeeDrawer
+      v-model:visible="restoreVisible"
+      :employee="restoreTarget"
+    />
+
+    <!-- ========== 添加 / 编辑员工档案抽屉（与组织架构管理共用） ========== -->
+    <EmployeeProfileFormDrawer
+      v-model:visible="addDrawerVisible"
+      :employee="editingEmployee"
+    />
 
     <!-- ========== 通用删除确认弹窗（页面正中居中） ========== -->
     <a-modal
@@ -737,9 +508,7 @@ import {
   IconSearch,
   IconEye,
   IconPlus,
-  IconUpload,
   IconDelete,
-  IconUser,
   IconExport,
   IconEdit,
   IconExclamationCircle,
@@ -748,22 +517,17 @@ import {
 import {
   employees,
   type Employee,
-  contractTypeOptions,
+  roleOptions,
   attachmentCategoryOptions,
   type AttachmentCategory,
 } from './data'
 import { employeeStatusText, maskPhone } from '@/utils/format'
 import { downloadBatchExport } from '@/utils/batchExport'
-
-const departments = [
-  '技术部',
-  '产品部',
-  '设计部',
-  '运营部',
-  '人力资源部',
-  '市场部',
-  '财务部',
-]
+import { deptFilterNames } from '@/views/organization/data'
+import { resignEmployee } from '@/views/employee-management/data'
+import RestoreEmployeeDrawer from '@/views/employee-management/components/RestoreEmployeeDrawer.vue'
+import EmployeeProfileFormDrawer from './components/EmployeeProfileFormDrawer.vue'
+import DepartmentTreeSelect from '@/components/DepartmentTreeSelect.vue'
 
 /** 员工类别下拉选项（与 data.ts 中的 employeeCategory 字段保持一致） */
 const employeeCategories = [
@@ -807,6 +571,7 @@ const stats = computed(() => {
 const filters = reactive({
   keyword: '',
   employeeCategory: undefined as string | undefined,
+  role: undefined as string | undefined,
   department: undefined as string | undefined,
   dateRange: undefined as string[] | undefined,
   departureDateRange: undefined as string[] | undefined,
@@ -839,6 +604,8 @@ const workLocationFilters = computed(() => [
 ])
 
 const filteredList = computed(() => {
+  // 部门筛选：选中部门及其下级部门的成员都算
+  const deptNames = filters.department ? deptFilterNames(filters.department) : null
   return list.filter(e => {
     if (quickFilter.value !== 'all') {
       const intern = e.employeeCategory === '实习生员工'
@@ -866,7 +633,8 @@ const filteredList = computed(() => {
       ) return false
     }
     if (filters.employeeCategory && e.employeeCategory !== filters.employeeCategory) return false
-    if (filters.department && e.department !== filters.department) return false
+    if (filters.role && e.position !== filters.role) return false
+    if (deptNames && !deptNames.includes(e.department)) return false
     if (filters.dateRange && filters.dateRange.length === 2) {
       const entry = new Date(e.entryDate).getTime()
       const start = new Date(filters.dateRange[0]).getTime()
@@ -885,16 +653,16 @@ const filteredList = computed(() => {
 })
 
 const columns = [
-  { title: '姓名', dataIndex: 'name', slotName: 'name', width: 90 },
+  { title: '姓名', dataIndex: 'name', slotName: 'name', width: 110 },
   { title: '手机号', dataIndex: 'phone', slotName: 'phone', width: 130 },
   { title: '部门', dataIndex: 'department', width: 90 },
-  { title: '岗位', dataIndex: 'position', width: 100 },
+  { title: '角色', dataIndex: 'position', width: 120 },
   { title: '工作地点', dataIndex: 'workLocation', width: 90 },
   { title: '在职状态', dataIndex: 'status', slotName: 'status', width: 90 },
   { title: '员工类别', dataIndex: 'employeeCategory', width: 100 },
   { title: '入职日期', dataIndex: 'entryDate', width: 110 },
   { title: '离职日期', dataIndex: 'departureDate', slotName: 'departureDate', width: 110 },
-  { title: '操作', slotName: 'actions', width: 200, fixed: 'right' as const },
+  { title: '操作', slotName: 'actions', width: 250, fixed: 'right' as const },
 ]
 
 /* ===== 批量操作：勾选 + 操作按钮 =====
@@ -1146,6 +914,37 @@ const confirmDeleteSingle = (record: Employee) => {
   )
 }
 
+/* ========== 离职：与员工管理同一套逻辑和确认弹窗样式 ========== */
+const resignConfirmVisible = ref(false)
+const resignTarget = ref<Employee | null>(null)
+const resignConfirmContent = computed(() =>
+  resignTarget.value
+    ? `确定要将「${resignTarget.value.name}」设为离职吗？离职后可在列表中恢复。`
+    : '',
+)
+
+const openResignConfirm = (record: Employee) => {
+  resignTarget.value = record
+  resignConfirmVisible.value = true
+}
+
+const handleResignOk = () => {
+  const target = resignTarget.value
+  if (!target) return
+  resignEmployee(target.id)
+  Message.success(`已将「${target.name}」设为离职，可在列表中恢复`)
+  resignConfirmVisible.value = false
+}
+
+/* ========== 恢复：已离职员工显示「恢复」，与员工管理共用同一个抽屉 ========== */
+const restoreVisible = ref(false)
+const restoreTarget = ref<Employee | null>(null)
+
+const openRestore = (record: Employee) => {
+  restoreTarget.value = record
+  restoreVisible.value = true
+}
+
 const router = useRouter()
 
 /** 列表行 hover 揭示手机号：同一时刻只可能有一行处于揭示态，记录其行 index */
@@ -1162,6 +961,7 @@ const handleSearch = () => {
 const handleReset = () => {
   filters.keyword = ''
   filters.employeeCategory = undefined
+  filters.role = undefined
   filters.department = undefined
   filters.dateRange = undefined
   filters.departureDateRange = undefined
@@ -1176,211 +976,22 @@ const statusColor = (s: Employee['status']) => {
   return { active: 'green', probation: 'orange', leave: 'gray', resigned: 'red' }[s]
 }
 
-/* ========== 添加员工抽屉 ========== */
+/* ========== 添加 / 编辑员工档案抽屉 ==========
+ * 抽屉本体在 components/EmployeeProfileFormDrawer.vue，
+ * 组织架构管理的「添加员工」用的是同一个组件。
+ */
 const addDrawerVisible = ref(false)
-
-const degreeOptions = [
-  '初中',
-  '高中',
-  '中专',
-  '中技',
-  '大专',
-  '本科',
-  '硕士研究生',
-  '博士研究生',
-]
-
-const defaultAddForm = () => ({
-  // 顶部
-  department: undefined as string | undefined,
-  position: '',
-  workLocation: '',
-  contractType: undefined as string | undefined,
-  // 基本信息
-  name: '',
-  gender: undefined as '男' | '女' | undefined,
-  ethnicity: '',
-  degree: undefined as string | undefined,
-  birthDate: '',
-  phone: '',
-  maritalStatus: undefined as '未婚' | '已婚' | '离异' | '丧偶' | undefined,
-  address: '',
-  emergencyContact: '',
-  emergencyPhone: '',
-  hukouAddress: '',
-  idCard: '',
-  email: '',
-  photo: '',
-  // 表格
-  educationHistory: [
-    { period: [] as string[], degree: '', school: '', major: '' },
-  ],
-  family: [
-    { relation: '', name: '', company: '', phone: '' },
-  ],
-  workHistory: [
-    { period: [] as string[], company: '', title: '', reference: '', referencePhone: '', reason: '' },
-  ],
-  // 劳动关系
-  contractReleased: undefined as boolean | undefined,
-})
-
-const addForm = reactive(defaultAddForm())
-const editingId = ref<number | null>(null)
-
-const isEditMode = computed(() => editingId.value !== null)
-const drawerTitle = computed(() => (isEditMode.value ? '编辑员工档案' : '添加员工档案'))
-const drawerOkText = computed(() => (isEditMode.value ? '保存' : '提交'))
+const editingEmployee = ref<Employee | null>(null)
 
 const openAddDrawer = () => {
-  // 重置表单
-  Object.assign(addForm, defaultAddForm())
-  editingId.value = null
+  editingEmployee.value = null
   addDrawerVisible.value = true
 }
 
 /** 打开编辑抽屉，把员工数据回显到表单 */
 const openEditDrawer = (record: Employee) => {
-  // 1. 重置嵌套数组（避免深拷贝污染 default）
-  Object.assign(addForm, defaultAddForm())
-  // 2. 把员工字段映射到表单字段
-  addForm.department = record.department as any
-  addForm.position = record.position
-  addForm.workLocation = record.workLocation
-  addForm.contractType = record.contractType as any
-  addForm.name = record.name
-  addForm.gender = record.gender
-  addForm.ethnicity = record.ethnicity
-  addForm.degree = record.highestEducation as any
-  addForm.birthDate = record.birthDate
-  addForm.phone = record.phone
-  addForm.maritalStatus = record.maritalStatus as any
-  addForm.address = record.address
-  addForm.emergencyContact = record.emergencyContact
-  addForm.emergencyPhone = record.emergencyPhone
-  addForm.hukouAddress = record.hukouAddress
-  addForm.idCard = record.idCard
-  addForm.email = record.email
-  // 3. 嵌套数组：深拷贝避免修改原数据
-  addForm.educationHistory = record.educationHistory.map(e => ({
-    period: [...e.period],
-    degree: e.degree,
-    school: e.school,
-    major: e.major,
-  }))
-  addForm.family = record.family.map(f => ({ ...f }))
-  addForm.workHistory = record.workHistory.map(w => ({
-    period: [...w.period],
-    company: w.company,
-    title: w.title,
-    reference: w.reference,
-    referencePhone: w.referencePhone,
-    reason: w.reason,
-  }))
-  addForm.contractReleased = record.contractReleased
-  editingId.value = record.id
+  editingEmployee.value = record
   addDrawerVisible.value = true
-}
-
-const handleAddCancel = () => {
-  addDrawerVisible.value = false
-  editingId.value = null
-}
-
-const handleAddSubmit = () => {
-  // 简单必填校验
-  if (!addForm.department) {
-    Message.warning('请选择部门')
-    return
-  }
-  if (!addForm.position) {
-    Message.warning('请输入岗位')
-    return
-  }
-  if (!addForm.name) {
-    Message.warning('请输入姓名')
-    return
-  }
-  if (!addForm.gender) {
-    Message.warning('请选择性别')
-    return
-  }
-
-  if (isEditMode.value && editingId.value !== null) {
-    // 编辑模式：找到原员工，合并表单字段
-    const target = employees.find(e => e.id === editingId.value)
-    if (target) {
-      target.department = addForm.department as string
-      target.position = addForm.position
-      target.workLocation = addForm.workLocation
-      target.contractType = addForm.contractType as string
-      target.name = addForm.name
-      target.gender = addForm.gender
-      target.ethnicity = addForm.ethnicity
-      target.highestEducation = (addForm.degree as string) || target.highestEducation
-      target.birthDate = addForm.birthDate
-      target.phone = addForm.phone
-      target.maritalStatus = addForm.maritalStatus as string
-      target.address = addForm.address
-      target.emergencyContact = addForm.emergencyContact
-      target.emergencyPhone = addForm.emergencyPhone
-      target.hukouAddress = addForm.hukouAddress
-      target.idCard = addForm.idCard
-      target.email = addForm.email
-      target.educationHistory = addForm.educationHistory.map(e => ({
-        period: [...e.period],
-        degree: e.degree,
-        school: e.school,
-        major: e.major,
-      }))
-      target.family = addForm.family.map(f => ({ ...f }))
-      target.workHistory = addForm.workHistory.map(w => ({
-        period: [...w.period],
-        company: w.company,
-        title: w.title,
-        reference: w.reference,
-        referencePhone: w.referencePhone,
-        reason: w.reason,
-      }))
-      target.contractReleased = addForm.contractReleased
-    }
-    Message.success(`已保存员工档案：${addForm.name}`)
-  } else {
-    // 添加模式：模拟创建新员工
-    Message.success(`已成功提交员工档案：${addForm.name}`)
-  }
-  addDrawerVisible.value = false
-  editingId.value = null
-}
-
-const handlePhotoChange = (fileItem: any) => {
-  const file = fileItem?.file
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = e => {
-    addForm.photo = String(e.target?.result || '')
-  }
-  reader.readAsDataURL(file)
-}
-
-const addTableRow = (key: 'educationHistory' | 'family' | 'workHistory') => {
-  if (key === 'educationHistory') {
-    addForm.educationHistory.push({ period: [], degree: '', school: '', major: '' })
-  } else if (key === 'family') {
-    addForm.family.push({ relation: '', name: '', company: '', phone: '' })
-  } else {
-    addForm.workHistory.push({ period: [], company: '', title: '', reference: '', referencePhone: '', reason: '' })
-  }
-}
-
-const removeTableRow = (key: 'educationHistory' | 'family' | 'workHistory', idx: number) => {
-  if (key === 'educationHistory') {
-    addForm.educationHistory.splice(idx, 1)
-  } else if (key === 'family') {
-    addForm.family.splice(idx, 1)
-  } else {
-    addForm.workHistory.splice(idx, 1)
-  }
 }
 </script>
 
@@ -1486,6 +1097,7 @@ const removeTableRow = (key: 'educationHistory' | 'family' | 'workHistory', idx:
 .table-name {
   font-weight: $font-weight-medium;
   color: $color-neutral-10;
+  white-space: nowrap;
 }
 
 .employee-avatar {

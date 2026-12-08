@@ -17,8 +17,8 @@ export interface Contract {
   startDate: string
   endDate: string
   position: string
-  /** 关联的合同附件（对应 employee.attachments 中 category='合同' 的文件 name） */
-  attachments?: string[]
+  /** 关联的合同附件（对应 employee.attachments 中 category='合同' 的文件 name），无附件时为空数组 */
+  attachments: string[]
 }
 
 /** 合同类型选项（与新增员工表单中的合同类型保持一致） */
@@ -28,6 +28,34 @@ export const contractTypeOptions = [
   '劳务派遣合同',
   '外包合同',
   '兼职合同',
+]
+
+/** 角色选项（员工档案的添加 / 编辑表单与列表筛选共用，对应 Employee.position） */
+export const roleOptions = [
+  '技术总监',
+  '生服设计师',
+  '直播运营',
+  '生活服务-主播',
+  '生活服务负责人',
+  '人事-其他',
+  '行政',
+  '素材人员',
+  '技术人员',
+  '直播',
+  '人事专员',
+  '人事主管',
+  '财务-总账会计',
+  '法务',
+  '财务总监',
+  '运营人员',
+  '素材负责人',
+  '运营负责人',
+  '财务BP',
+  '财务总监（废弃）',
+  '销售',
+  '销售总监',
+  '媒介',
+  '媒介总监',
 ]
 
 /** 转正审批记录（飞书审批同步，只读） */
@@ -210,11 +238,15 @@ export interface Employee {
   id: number
   employeeNo: string
   name: string
+  /** 英文名（员工管理维护，选填） */
+  enName?: string
   avatar: string
   email: string
   phone: string
   department: string
   position: string
+  /** 职级，如 P6（员工管理维护，选填） */
+  jobLevel?: string
   status: EmployeeStatus
   entryDate: string
   departureDate?: string
@@ -392,6 +424,293 @@ const buildAssessment = (
   return { id, assessor, role, time, attendance, scores: flat, conclusion, comment }
 }
 
+/* =========================================================
+   分公司员工 mock（上海 / 深圳 / 成都 / 北京剩余部门）
+   用 buildEmployee 统一补齐档案字段，只需指定差异部分
+   ========================================================= */
+
+/** 员工种子数据：只写差异字段，其余由 buildEmployee 补默认值 */
+interface EmployeeSeed {
+  id: number
+  employeeNo: string
+  name: string
+  department: string
+  /** 角色（对应 Employee.position，取值见 roleOptions） */
+  position: string
+  gender: '男' | '女'
+  entryDate: string
+  reportTo: string
+  workLocation: string
+  status?: EmployeeStatus
+  employeeCategory?: string
+  birthDate?: string
+  nativePlace?: string
+  address?: string
+  highestEducation?: string
+  graduateSchool?: string
+  contractType?: string
+  contractEnd?: string
+  emergencyContact?: string
+  emergencyPhone?: string
+  maritalStatus?: string
+}
+
+/** 司龄（按入职日期算到今天） */
+const tenureText = (entryDate: string): string => {
+  const start = new Date(entryDate).getTime()
+  if (Number.isNaN(start)) return '—'
+  const months = Math.max(0, Math.floor((Date.now() - start) / (1000 * 60 * 60 * 24 * 30)))
+  if (months < 12) return `${months} 个月`
+  const years = Math.floor(months / 12)
+  const rest = months % 12
+  return rest ? `${years} 年 ${rest} 个月` : `${years} 年`
+}
+
+/** 生成一份完整的员工档案（未指定的字段用默认值） */
+const buildEmployee = (seed: EmployeeSeed): Employee => {
+  const gender = seed.gender
+  const category = seed.employeeCategory ?? '正式员工'
+  const status = seed.status ?? 'active'
+  const entryDate = seed.entryDate
+  const birthDate = seed.birthDate ?? '1995-06-15'
+  const education = seed.highestEducation ?? '本科'
+  const school = seed.graduateSchool ?? '—'
+  const contractType = seed.contractType ?? '劳动合同'
+  const contractEnd = seed.contractEnd ?? '2028-06-30'
+  const emergencyContact = seed.emergencyContact ?? '家属'
+  const emergencyPhone = seed.emergencyPhone ?? '138-0000-0000'
+  const idCard = `110101${birthDate.replace(/-/g, '')}0000`
+  const isIntern = category === '实习生员工'
+
+  return {
+    id: seed.id,
+    employeeNo: seed.employeeNo,
+    name: seed.name,
+    enName: '',
+    avatar: avatar(seed.employeeNo),
+    email: `${seed.employeeNo.toLowerCase()}@example.com`,
+    phone: `138-${seed.employeeNo.slice(-4)}-${seed.employeeNo.slice(-4)}`,
+    department: seed.department,
+    position: seed.position,
+    jobLevel: '',
+    status,
+    entryDate,
+    birthDate,
+    gender,
+    nativePlace: seed.nativePlace ?? '—',
+    address: seed.address ?? `${seed.workLocation}市`,
+    reportTo: seed.reportTo,
+    workLocation: seed.workLocation,
+    contractType,
+    contractEnd,
+    employeeCategory: category,
+    idCard,
+    ethnicity: '汉族',
+    maritalStatus: seed.maritalStatus ?? '未婚',
+    hukouAddress: '—',
+    emergencyContact,
+    emergencyPhone,
+    highestEducation: education,
+    graduateSchool: school,
+    departmentTenure: tenureText(entryDate),
+    education: { school, major: '—', degree: education, period: '2014 - 2018' },
+    career: [
+      {
+        period: `${entryDate.slice(0, 7)} - 至今`,
+        title: seed.position,
+        department: seed.department,
+        description: `在${seed.department}担任${seed.position}。`,
+      },
+    ],
+    workHistory: [
+      {
+        period: [entryDate, ''],
+        company: '本公司',
+        title: seed.position,
+        reference: seed.reportTo,
+        referencePhone: '138-0002-0002',
+        reason: '入职',
+      },
+    ],
+    educationHistory: [
+      { period: ['2014-09-01', '2018-06-30'], degree: education, school, major: '—' },
+    ],
+    performance: [
+      { period: '2026 Q3', score: 85, level: 'B+', comment: '工作表现符合预期。' },
+    ],
+    family: [
+      { relation: '父亲', name: emergencyContact, company: '—', phone: emergencyPhone },
+    ],
+    growthRecords: [
+      buildGrowth(
+        'entry',
+        entryDate,
+        '入职办理',
+        `入职部门：${seed.department}\n入职岗位：${seed.position}${isIntern ? '\n入职状态：实习期' : ''}`,
+      ),
+    ],
+    contracts: [
+      {
+        name: isIntern ? '实习协议（6 个月）' : '劳动合同（3 年）',
+        type: contractType,
+        startDate: entryDate,
+        endDate: contractEnd,
+        position: seed.position,
+        attachments: [isIntern ? '实习协议.pdf' : '劳动合同.pdf'],
+      },
+    ],
+    salaries: [
+      {
+        effectiveDate: entryDate,
+        amount: isIntern ? '5,000 元/月（实习补贴）' : '15,000 元/月',
+        change: '—',
+        approver: '陈欣宜',
+      },
+    ],
+    trainings: [
+      {
+        date: entryDate,
+        name: '新员工入职培训',
+        type: '内部',
+        lecturer: '集团 HR 中心',
+        location: '线上（腾讯会议）',
+        duration: 4,
+      },
+    ],
+    rewards: [],
+    attachments: [
+      {
+        name: '身份证扫描件.pdf',
+        category: '身份证证件',
+        size: '1.0 MB',
+        uploadDate: entryDate,
+        uploader: '陈秀英',
+      },
+    ],
+  }
+}
+
+/** 各分公司 / 空部门的 mock 员工 */
+const branchEmployees: Employee[] = [
+  // ===== 北京分公司 =====
+  buildEmployee({
+    id: 11, employeeNo: 'E10011', name: '顾晓阳', department: '市场部', position: '运营负责人',
+    gender: '男', entryDate: '2021-05-10', reportTo: '陈欣宜', workLocation: '北京',
+    nativePlace: '山东 青岛', highestEducation: '本科', graduateSchool: '山东大学',
+  }),
+  buildEmployee({
+    id: 12, employeeNo: 'E10012', name: '唐婉清', department: '市场部', position: '素材人员',
+    gender: '女', entryDate: '2023-03-06', reportTo: '顾晓阳', workLocation: '北京',
+    nativePlace: '天津', highestEducation: '大专', graduateSchool: '天津传媒学院',
+  }),
+  buildEmployee({
+    id: 13, employeeNo: 'E10013', name: '周敏', department: '财务部', position: '财务总监',
+    gender: '女', entryDate: '2020-02-17', reportTo: '陈欣宜', workLocation: '北京',
+    nativePlace: '江苏 南京', highestEducation: '硕士研究生', graduateSchool: '南京大学',
+  }),
+  buildEmployee({
+    id: 14, employeeNo: 'E10014', name: '田静', department: '财务部', position: '财务BP',
+    gender: '女', entryDate: '2023-08-14', reportTo: '周敏', workLocation: '北京',
+    nativePlace: '河北 石家庄', highestEducation: '本科', graduateSchool: '河北经贸大学',
+  }),
+
+  // ===== 上海分公司 =====
+  buildEmployee({
+    id: 15, employeeNo: 'E10015', name: '陆振东', department: '华东销售部', position: '销售总监',
+    gender: '男', entryDate: '2019-11-04', reportTo: '陈欣宜', workLocation: '上海',
+    nativePlace: '上海', highestEducation: '本科', graduateSchool: '复旦大学',
+  }),
+  buildEmployee({
+    id: 16, employeeNo: 'E10016', name: '钱梦琪', department: '华东销售部', position: '销售',
+    gender: '女', entryDate: '2024-01-15', reportTo: '陆振东', workLocation: '上海',
+    nativePlace: '浙江 嘉兴', highestEducation: '本科', graduateSchool: '上海理工大学',
+  }),
+  buildEmployee({
+    id: 17, employeeNo: 'E10017', name: '沈墨白', department: '品牌策划部', position: '素材负责人',
+    gender: '男', entryDate: '2021-06-21', reportTo: '陆振东', workLocation: '上海',
+    nativePlace: '浙江 杭州', highestEducation: '本科', graduateSchool: '中国美术学院',
+  }),
+  buildEmployee({
+    id: 18, employeeNo: 'E10018', name: '白露', department: '品牌策划部', position: '素材人员',
+    gender: '女', entryDate: '2025-03-03', reportTo: '沈墨白', workLocation: '上海',
+    nativePlace: '江苏 苏州', highestEducation: '大专', graduateSchool: '苏州工艺美术职业技术学院',
+  }),
+  buildEmployee({
+    id: 19, employeeNo: 'E10019', name: '韩雪', department: '客户成功部', position: '运营负责人',
+    gender: '女', entryDate: '2020-09-14', reportTo: '陆振东', workLocation: '上海',
+    nativePlace: '安徽 合肥', highestEducation: '本科', graduateSchool: '安徽大学',
+  }),
+  buildEmployee({
+    id: 20, employeeNo: 'E10020', name: '曹宇航', department: '客户成功部', position: '运营人员',
+    gender: '男', entryDate: '2024-07-01', reportTo: '韩雪', workLocation: '上海',
+    nativePlace: '湖北 武汉', highestEducation: '本科', graduateSchool: '华中科技大学',
+  }),
+
+  // ===== 深圳分公司 =====
+  buildEmployee({
+    id: 21, employeeNo: 'E10021', name: '邱志远', department: '华南销售部', position: '销售总监',
+    gender: '男', entryDate: '2019-05-20', reportTo: '陈欣宜', workLocation: '深圳',
+    nativePlace: '广东 汕头', highestEducation: '本科', graduateSchool: '深圳大学',
+  }),
+  buildEmployee({
+    id: 22, employeeNo: 'E10022', name: '吴思远', department: '华南销售部', position: '销售',
+    gender: '男', entryDate: '2023-10-09', reportTo: '邱志远', workLocation: '深圳',
+    nativePlace: '广东 揭阳', highestEducation: '大专', graduateSchool: '汕头职业技术学院',
+  }),
+  buildEmployee({
+    id: 23, employeeNo: 'E10023', name: '林致远', department: '硬件研发部', position: '技术总监',
+    gender: '男', entryDate: '2018-04-02', reportTo: '邱志远', workLocation: '深圳',
+    nativePlace: '广东 广州', highestEducation: '硕士研究生', graduateSchool: '华南理工大学',
+  }),
+  buildEmployee({
+    id: 24, employeeNo: 'E10024', name: '徐子豪', department: '硬件研发部', position: '技术人员',
+    gender: '男', entryDate: '2024-06-11', reportTo: '林致远', workLocation: '深圳',
+    nativePlace: '江西 赣州', highestEducation: '本科', graduateSchool: '江西理工大学',
+  }),
+  buildEmployee({
+    id: 25, employeeNo: 'E10025', name: '高远', department: '供应链管理部', position: '行政',
+    gender: '男', entryDate: '2021-09-13', reportTo: '邱志远', workLocation: '深圳',
+    nativePlace: '湖南 长沙', highestEducation: '本科', graduateSchool: '中南大学',
+  }),
+  buildEmployee({
+    id: 26, employeeNo: 'E10026', name: '罗静', department: '供应链管理部', position: '行政',
+    gender: '女', entryDate: '2023-02-06', reportTo: '高远', workLocation: '深圳',
+    nativePlace: '广西 桂林', highestEducation: '大专', graduateSchool: '桂林理工大学',
+  }),
+
+  // ===== 成都分公司 =====
+  buildEmployee({
+    id: 27, employeeNo: 'E10027', name: '谭若曦', department: '西南销售部', position: '销售总监',
+    gender: '女', entryDate: '2020-03-23', reportTo: '陈欣宜', workLocation: '成都',
+    nativePlace: '四川 成都', highestEducation: '本科', graduateSchool: '四川大学',
+  }),
+  buildEmployee({
+    id: 28, employeeNo: 'E10028', name: '邓佳怡', department: '西南销售部', position: '销售',
+    gender: '女', entryDate: '2024-05-20', reportTo: '谭若曦', workLocation: '成都',
+    nativePlace: '云南 昆明', highestEducation: '本科', graduateSchool: '西南财经大学',
+  }),
+  buildEmployee({
+    id: 29, employeeNo: 'E10029', name: '冯乐', department: '新媒体运营部', position: '直播运营',
+    gender: '男', entryDate: '2022-07-11', reportTo: '谭若曦', workLocation: '成都',
+    nativePlace: '四川 绵阳', highestEducation: '大专', graduateSchool: '四川传媒学院',
+  }),
+  buildEmployee({
+    id: 30, employeeNo: 'E10030', name: '蒋雯', department: '新媒体运营部', position: '直播',
+    gender: '女', entryDate: '2025-02-17', reportTo: '冯乐', workLocation: '成都',
+    nativePlace: '重庆', highestEducation: '本科', graduateSchool: '重庆大学',
+  }),
+  buildEmployee({
+    id: 31, employeeNo: 'E10031', name: '秦小满', department: '客服中心', position: '行政',
+    gender: '女', entryDate: '2021-12-06', reportTo: '谭若曦', workLocation: '成都',
+    nativePlace: '四川 德阳', highestEducation: '大专', graduateSchool: '四川工业科技学院',
+  }),
+  buildEmployee({
+    id: 32, employeeNo: 'E10032', name: '雷佳', department: '客服中心', position: '运营人员',
+    gender: '女', entryDate: '2024-09-02', reportTo: '秦小满', workLocation: '成都',
+    nativePlace: '贵州 贵阳', highestEducation: '本科', graduateSchool: '贵州大学',
+  }),
+]
+
 export const employees: Employee[] = reactive([
 
   {
@@ -402,7 +721,7 @@ export const employees: Employee[] = reactive([
     email: 'zhangmingyuan@example.com',
     phone: '138-0001-0001',
     department: '技术部',
-    position: '高级前端工程师',
+    position: '技术人员',
     status: 'active',
     entryDate: '2022-04-18',
     birthDate: '1993-07-21',
@@ -507,7 +826,7 @@ export const employees: Employee[] = reactive([
     email: 'lisiyu@example.com',
     phone: '138-0002-0002',
     department: '产品部',
-    position: '高级产品经理',
+    position: '运营负责人',
     status: 'active',
     entryDate: '2020-09-01',
     birthDate: '1991-04-12',
@@ -611,7 +930,7 @@ export const employees: Employee[] = reactive([
     email: 'wanghaoran@example.com',
     phone: '138-0003-0003',
     department: '设计部',
-    position: 'UI 设计师',
+    position: '生服设计师',
     status: 'probation',
     entryDate: '2026-08-12',
     birthDate: '1998-11-05',
@@ -678,7 +997,7 @@ export const employees: Employee[] = reactive([
     email: 'chenxinyi@example.com',
     phone: '138-0004-0004',
     department: '人力资源部',
-    position: '高级 HRBP',
+    position: '人事主管',
     status: 'active',
     entryDate: '2019-05-20',
     birthDate: '1990-02-18',
@@ -749,7 +1068,7 @@ export const employees: Employee[] = reactive([
     ],
     contracts: [
       { name: '劳动合同（3 年）', type: '劳动合同', startDate: '2019-05-20', endDate: '2022-05-19', position: 'HRBP', attachments: ['劳动合同.pdf'] },
-      { name: '劳动合同续签（3 年）', type: '劳动合同', startDate: '2022-05-20', endDate: '2025-05-19', position: 'HRBP' },
+      { name: '劳动合同续签（3 年）', type: '劳动合同', startDate: '2022-05-20', endDate: '2025-05-19', position: 'HRBP', attachments: [] },
       { name: '劳动合同续签（3 年）', type: '劳动合同', startDate: '2025-05-20', endDate: '2028-05-19', position: '高级 HRBP', attachments: ['劳动合同续签(2).pdf'] },
     ],
     salaries: [
@@ -781,7 +1100,7 @@ export const employees: Employee[] = reactive([
     email: 'liuziang@example.com',
     phone: '138-0005-0005',
     department: '运营部',
-    position: '运营专员',
+    position: '运营人员',
     status: 'active',
     entryDate: '2022-02-14',
     birthDate: '1996-09-30',
@@ -848,7 +1167,7 @@ export const employees: Employee[] = reactive([
     ],
     contracts: [
       { name: '劳动合同（3 年）', type: '劳动合同', startDate: '2022-02-14', endDate: '2025-02-13', position: '运营专员', attachments: ['劳动合同.pdf'] },
-      { name: '劳动合同续签（2 年）', type: '劳动合同', startDate: '2025-02-14', endDate: '2027-02-13', position: '运营专员' },
+      { name: '劳动合同续签（2 年）', type: '劳动合同', startDate: '2025-02-14', endDate: '2027-02-13', position: '运营专员', attachments: [] },
     ],
     salaries: [
       { effectiveDate: '2024-04-01', amount: '16,000 元/月', change: '+2,000', approver: '李思雨' },
@@ -874,7 +1193,7 @@ export const employees: Employee[] = reactive([
     email: 'zhaoyutong@example.com',
     phone: '138-0006-0006',
     department: '技术部',
-    position: '后端工程师',
+    position: '技术人员',
     status: 'active',
     entryDate: '2024-06-01',
     birthDate: '1995-12-08',
@@ -963,7 +1282,7 @@ export const employees: Employee[] = reactive([
     email: 'sunyiming@example.com',
     phone: '138-0007-0007',
     department: '市场部',
-    position: '市场经理',
+    position: '销售',
     status: 'resigned',
     entryDate: '2020-04-10',
     departureDate: '2026-09-30',
@@ -1032,8 +1351,8 @@ export const employees: Employee[] = reactive([
     ],
     contracts: [
       { name: '劳动合同（3 年）', type: '劳动合同', startDate: '2020-04-10', endDate: '2023-04-09', position: '市场经理', attachments: ['劳动合同.pdf'] },
-      { name: '劳动合同续签（2 年）', type: '劳动合同', startDate: '2023-04-10', endDate: '2025-04-09', position: '市场经理' },
-      { name: '解除/终止劳动合同', type: '劳动合同', startDate: '2025-04-10', endDate: '2026-09-30', position: '市场经理' },
+      { name: '劳动合同续签（2 年）', type: '劳动合同', startDate: '2023-04-10', endDate: '2025-04-09', position: '市场经理', attachments: [] },
+      { name: '解除/终止劳动合同', type: '劳动合同', startDate: '2025-04-10', endDate: '2026-09-30', position: '市场经理', attachments: [] },
     ],
     salaries: [
       { effectiveDate: '2023-04-01', amount: '24,000 元/月', change: '+4,000', approver: '陈欣宜' },
@@ -1060,7 +1379,7 @@ export const employees: Employee[] = reactive([
     email: 'ouyangxue@example.com',
     phone: '138-0008-0008',
     department: '技术部',
-    position: '前端工程师',
+    position: '技术人员',
     status: 'probation',
     entryDate: '2026-10-08',
     birthDate: '1999-03-17',
@@ -1125,7 +1444,7 @@ export const employees: Employee[] = reactive([
     email: 'heyuwei@example.com',
     phone: '138-0009-0009',
     department: '运营部',
-    position: '内容运营专员',
+    position: '运营人员',
     status: 'probation',
     entryDate: '2026-07-20',
     birthDate: '1997-12-29',
@@ -1189,7 +1508,7 @@ export const employees: Employee[] = reactive([
     email: 'gusitong@example.com',
     phone: '138-0010-0010',
     department: '产品部',
-    position: '产品助理',
+    position: '运营人员',
     status: 'probation',
     entryDate: '2026-09-01',
     birthDate: '2003-06-11',
@@ -1245,4 +1564,5 @@ export const employees: Employee[] = reactive([
       { name: '实习协议.pdf', category: '劳动合同', size: '0.4 MB', uploadDate: '2026-09-01', uploader: '陈秀英' },
     ],
   },
+  ...branchEmployees,
 ])

@@ -16,7 +16,7 @@
 ## 项目特性
 
 - **Vue 3** `<script setup>` Composition API
-- **TypeScript** 全量类型（`Employee` 43 个字段 + 15 个子类型）
+- **TypeScript** 全量类型（`Employee` 45 个字段 + 15 个子类型，`npm run type-check` 0 报错）
 - **Arco Design Vue 2.55** 组件库
 - **Vue Router 4** Hash 模式（兼容静态部署，避免 404）
 - **Pinia** 用户状态
@@ -26,11 +26,15 @@
 
 ## 功能模块
 
+左侧菜单为「人事」一级菜单，下挂 3 个页面（员工管理暂从菜单隐藏，路由保留）：
+
 | 模块 | 路径 | 说明 |
 |---|---|---|
-| **员工档案列表** | `#/employee-profile` | 6 张统计指标卡 + 快捷 Tab + 高级筛选 + 10 列表格（9 列数据 + 操作列）+ 批量操作 |
+| **员工档案列表** | `#/employee-profile` | 6 张统计指标卡 + 快捷 Tab + 高级筛选（部门按组织架构层级）+ 10 列表格 + 批量操作 + 行内「离职 / 恢复」 |
 | **员工档案详情** | `#/employee-profile/:id` | 基础信息卡 + 8 个 Tab（基本信息 / 家庭 / 工作 / 教育 / 合同 / 转正 / 培训 / 附件） |
-| **新增 / 编辑抽屉** | 列表内嵌 | 6 大区块表单，940px 右侧抽屉 |
+| **组织架构管理** | `#/organization` | 部门树（可搜索）+ 部门详情 / 成员 / 子部门三张表 + 部门增删改（父部门用树形下拉） |
+| **员工管理** | `#/employee-management` | 员工列表 + 统计卡 + 多条件筛选（菜单已隐藏，页面仍可访问） |
+| **新增 / 编辑抽屉** | 列表、组织架构共用 | 6 大区块表单，940px 右侧抽屉（`EmployeeProfileFormDrawer.vue`） |
 | **批量导出** | 列表「批量导出」 | 统一配置 + 按员工微调 → 真实 ZIP 下载（每人 1 份 Excel） |
 | **登录 / 404** | `#/login` / `*` | 登录 mock + 404 占位 |
 
@@ -70,12 +74,13 @@ npm run preview
 │       └── resignation.svg          #   离职
 ├── src/
 │   ├── components/
-│   │   └── StatCard.vue          # 列表顶部通用指标卡
+│   │   ├── StatCard.vue               # 列表顶部通用指标卡
+│   │   └── DepartmentTreeSelect.vue   # 按组织架构层级选部门的树形下拉（筛选 / 表单共用）
 │   ├── layouts/
 │   │   ├── MainLayout.vue        # 侧边栏 + 顶部
 │   │   └── components/
 │   │       └── BreadcrumbNav.vue
-│   ├── router/index.ts           # 3 条路由：/login、/employee-profile、/:id
+│   ├── router/index.ts           # 路由：/login、/hr（人事一级菜单）、/employee-profile、/:id、/organization、/employee-management
 │   ├── stores/user.ts            # token + userInfo
 │   ├── styles/
 │   │   ├── variables.scss        # SCSS 变量
@@ -86,9 +91,20 @@ npm run preview
 │   │   └── profileExport.ts      # buildEmployeeExcelBuffer()：9 sheet Excel 统一构建
 │   ├── views/
 │   │   ├── employee-profile/
-│   │   │   ├── data.ts           # Employee 等 16 个类型 + 10 条 mock + 考评表模板
+│   │   │   ├── data.ts           # Employee 等 16 个类型 + 32 条 mock + 考评表模板 + 角色选项
 │   │   │   ├── index.vue         # 列表
-│   │   │   └── detail.vue        # 详情
+│   │   │   ├── detail.vue        # 详情
+│   │   │   └── components/
+│   │   │       └── EmployeeProfileFormDrawer.vue   # 新增 / 编辑员工档案抽屉（组织架构共用）
+│   │   ├── employee-management/
+│   │   │   ├── data.ts           # 员工增删改、离职 / 恢复、校验
+│   │   │   ├── index.vue         # 员工列表
+│   │   │   └── components/
+│   │   │       ├── EmployeeFormDrawer.vue      # 创建 / 更新员工（简版）
+│   │   │       └── RestoreEmployeeDrawer.vue   # 恢复离职员工（员工档案共用）
+│   │   ├── organization/
+│   │   │   ├── data.ts           # 部门树 mock（4 个分公司 / 21 个部门）+ 增删改
+│   │   │   └── index.vue         # 组织架构管理
 │   │   ├── login/index.vue
 │   │   └── error/404.vue
 │   ├── App.vue
@@ -105,14 +121,14 @@ npm run preview
 ### 列表筛选三段式
 - **顶部 6 张 StatCard**：员工档案总数 / 在职 / 试用期 / 实习期 / 本月新入职 / 本月离职，纯展示不联动筛选
 - **快捷 Tab**：在职状态组（全部 / 在职 / 试用期 / 实习期 / 离职）+ 工作地点组（全部 / 北京 / 上海 / 成都 / 深圳），带 count 角标
-- **高级筛选行**：姓名搜索 / 员工类别 / 部门 / 入职日期范围 / 离职日期范围
+- **高级筛选行**：姓名搜索 / 员工类别 / **角色** / 部门（按组织架构层级选，选上级含下级）/ 入职日期范围 / 离职日期范围
 
 ### 新增 / 编辑档案抽屉
 同一个抽屉承载两种模式（标题切换「添加员工档案」/「编辑员工档案」），共 6 大区块：
 
 | 区块 | 字段要点 |
 |---|---|
-| 岗位信息 | 部门（下拉）· 岗位（输入）· **工作地点（下拉）** · 合同类型（下拉） |
+| 角色信息 | 部门（树形下拉）· **角色（可搜索下拉）** · **工作地点（下拉）** · 合同类型（下拉） |
 | 基本信息 | 姓名 / 性别 / 民族 / 学历 / 出生日期 / 联系电话 / 婚姻状况 / 现在住址 / 紧急联系人 / 紧急电话 / 户籍地址 / 身份证号 / 电子邮箱 + 照片上传 |
 | 教育经历 | 可增删多行：起止日期 / 学历学位 / 毕业学校 / 专业 |
 | 主要家庭成员 | 可增删多行：成员关系 / 姓名 / 工作单位 / 电话 |

@@ -16,22 +16,53 @@ const routes: RouteRecordRaw[] = [
     redirect: '/employee-profile',
     children: [
       {
-        path: '/employee-profile',
-        name: 'EmployeeProfile',
-        component: () => import('@/views/employee-profile/index.vue'),
+        path: '/hr',
+        name: 'HR',
+        redirect: '/employee-profile',
         meta: {
-          title: '员工档案',
-          icon: 'icon-user',
+          title: '人事',
+          icon: 'icon-user-group',
         },
-      },
-      {
-        path: '/employee-profile/:id',
-        name: 'EmployeeProfileDetail',
-        component: () => import('@/views/employee-profile/detail.vue'),
-        meta: {
-          title: '员工详情',
-          hideInMenu: true,
-        },
+        children: [
+          {
+            path: '/employee-profile',
+            name: 'EmployeeProfile',
+            component: () => import('@/views/employee-profile/index.vue'),
+            meta: {
+              title: '员工档案',
+              icon: 'icon-user',
+            },
+          },
+          {
+            path: '/employee-profile/:id',
+            name: 'EmployeeProfileDetail',
+            component: () => import('@/views/employee-profile/detail.vue'),
+            meta: {
+              title: '员工详情',
+              hideInMenu: true,
+            },
+          },
+          {
+            path: '/organization',
+            name: 'Organization',
+            component: () => import('@/views/organization/index.vue'),
+            meta: {
+              title: '组织架构管理',
+              icon: 'icon-mind-mapping',
+            },
+          },
+          {
+            path: '/employee-management',
+            name: 'EmployeeManagement',
+            component: () => import('@/views/employee-management/index.vue'),
+            meta: {
+              title: '员工管理',
+              icon: 'icon-idcard',
+              // 暂时从左侧菜单隐藏（页面和路由保留，去掉这一行即可恢复显示）
+              hideInMenu: true,
+            },
+          },
+        ],
       },
     ],
   },

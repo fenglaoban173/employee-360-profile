@@ -114,6 +114,9 @@ import {
   IconDown,
   IconExport,
   IconUser,
+  IconUserGroup,
+  IconMindMapping,
+  IconIdcard,
 } from '@arco-design/web-vue/es/icon'
 import BreadcrumbNav from './components/BreadcrumbNav.vue'
 
@@ -123,8 +126,6 @@ const userStore = useUserStore()
 
 const collapsed = ref(false)
 const openKeys = ref<string[]>([])
-
-const selectedKeys = computed(() => [route.path])
 
 const menuRoutes = computed(() => {
   const layoutRoute = router.getRoutes().find(r => r.name === 'Layout')
@@ -139,8 +140,30 @@ const menuRoutes = computed(() => {
   )
 })
 
+// 选中项取「路径前缀最长」的菜单项，这样 hideInMenu 的详情页也能保持所属菜单高亮
+const selectedKeys = computed(() => {
+  const path = route.path
+  let hit = ''
+  const visit = (item: { path: string }) => {
+    if (
+      (path === item.path || path.startsWith(`${item.path}/`)) &&
+      item.path.length > hit.length
+    ) {
+      hit = item.path
+    }
+  }
+  menuRoutes.value.forEach((r) => {
+    if (r.children?.length) r.children.forEach(visit)
+    else visit(r)
+  })
+  return [hit || path]
+})
+
 const iconMap: Record<string, any> = {
   'icon-user': IconUser,
+  'icon-user-group': IconUserGroup,
+  'icon-mind-mapping': IconMindMapping,
+  'icon-idcard': IconIdcard,
 }
 
 const getIcon = (iconName?: string) => {
@@ -165,13 +188,19 @@ const handleLogout = () => {
   router.push('/login')
 }
 
+// 进入页面时自动展开其所在的一级菜单
 watch(
   () => route.path,
-  (newPath) => {
-    const parentPath = newPath.split('/').slice(0, 2).join('/')
-    if (parentPath !== newPath && !openKeys.value.includes(parentPath)) {
-      openKeys.value.push(parentPath)
-    }
+  () => {
+    route.matched.forEach((record) => {
+      if (
+        record.meta?.title &&
+        record.children?.length &&
+        !openKeys.value.includes(record.path)
+      ) {
+        openKeys.value.push(record.path)
+      }
+    })
   },
   { immediate: true }
 )

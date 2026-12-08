@@ -48,7 +48,7 @@
         <a-col :span="12">
           <a-row :gutter="[16, 14]">
             <a-col :span="12"><info-cell label="部门" :value="employee.department" /></a-col>
-            <a-col :span="12"><info-cell label="岗位" :value="employee.position" /></a-col>
+            <a-col :span="12"><info-cell label="角色" :value="employee.position" /></a-col>
             <a-col :span="12"><info-cell label="直属领导" :value="employee.reportTo" /></a-col>
             <a-col :span="12"><info-cell label="工作地点" :value="employee.workLocation" /></a-col>
           </a-row>
@@ -1232,7 +1232,7 @@ const openEditContract = (record: Contract, index: number) => {
   contractForm.endDate = record.endDate
   contractForm.position = record.position
   // 拷贝附件名列表，避免直接引用源数据
-  contractForm.attachments = [...(record.attachments || [])]
+  contractForm.attachments = [...record.attachments]
   editingContractIndex.value = index
   contractModalVisible.value = true
 }
